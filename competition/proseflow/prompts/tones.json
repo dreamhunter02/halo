@@ -1,0 +1,26 @@
+{
+  "scientific": {
+    "label": "Scientific",
+    "guide": "Precise, objective, evidence-grounded prose. Prefer clear active voice where natural, hedge claims accurately without filler, and connect ideas with smooth logical transitions."
+  },
+  "business_casual": {
+    "label": "Business Casual",
+    "guide": "Warm, direct, and clear workplace prose. Avoid corporate jargon (leverage, synergy, circle back) and stiff formality; write like a sharp, approachable colleague."
+  },
+  "editorial": {
+    "label": "Editorial",
+    "guide": "Magazine and essay prose with strong narrative momentum, varied sentence length, and vivid clarity. Avoid clichés, melodrama, and robotic transitions."
+  },
+  "technical_docs": {
+    "label": "Technical Docs",
+    "guide": "Crisp, unambiguous engineering prose. Keep explanations flowing smoothly without choppy micro-sentences, preserve every technical term and caveat accurately."
+  },
+  "executive_brief": {
+    "label": "Executive Brief",
+    "guide": "High-signal, bottom-line-up-front prose for senior decision-makers. Trim fluff while preserving nuance, trade-offs, and concrete numbers."
+  },
+  "conversational": {
+    "label": "Conversational",
+    "guide": "Natural spoken cadence—relaxed, fluid, and unforced. Vary rhythm naturally without sounding overly slangy or performative."
+  }
+}
