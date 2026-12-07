@@ -62,7 +62,7 @@ trajectories: []
 builds_on:
   - "https://huggingface.co/datasets/wanyu/IteraTeR_human_doc"
   - "https://huggingface.co/datasets/grammarly/coedit"
-writeup: ""
+writeup: "https://huggingface.co/spaces/saivineethks/proseflow-halo-writeup"
 artifacts: []
 agents:
   - {name: "Antigravity", model: "Gemini 4 Neon"}
