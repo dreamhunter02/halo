@@ -1,0 +1,52 @@
+# Gemma-4 E4B-IT — Stage 1 BF16 LoRA SFT on ProseFlow-Train v2 (White Circle Halo Competition: ft-gemma).
+# Launch:
+#   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python scripts/training/sft.py examples/sft/gemma4/gemma4-e4b-proseflow-lora.yaml
+model_name_or_path: google/gemma-4-E4B-it
+
+dataset:
+- saivineethks/proseflow-train-v2@train
+conversation_field: messages
+assistant_message_template: "<|turn>model\n"
+pad_token: <pad>
+test_size: 0.05
+
+attn_implementation: eager
+packing: true
+max_length: 2048
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.05
+lora_target_modules:
+- q_proj
+- k_proj
+- v_proj
+- o_proj
+- gate_proj
+- up_proj
+- down_proj
+
+per_device_train_batch_size: 4
+per_device_eval_batch_size: 4
+gradient_accumulation_steps: 4
+num_train_epochs: 4.0
+learning_rate: 1.5e-04
+lr_scheduler_type: cosine
+warmup_steps: 5
+seed: 42
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+output_dir: checkpoints/gemma4-e4b-proseflow-v2-lora
+eval_strategy: steps
+eval_steps: 10
+save_strategy: epoch
+save_total_limit: 2
+save_only_model: true
+logging_steps: 1
+logging_first_step: true
+report_to: none
+remove_unused_columns: false
+dataloader_num_workers: 2
