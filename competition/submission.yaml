@@ -9,27 +9,27 @@ description: "Post-trained google/gemma-4-E4B-it with Halo (Stage 1 BF16 LoRA SF
 base_commit: "71fadc48426797d70e9f69a90944587dd86d839a"
 
 run:
-  command: "python competition/proseflow/eval_proseflow.py --model saivineethks/gemma4-e4b-proseflow-sft-dpo --mode sft --seeds 42,43,44"
-  config: "examples/sft/gemma4/gemma4-e4b-proseflow-lora.yaml"
+  command: "python competition/proseflow/eval_proseflow.py --model saivineethks/gemma4-e4b-proseflow-sft-dpo --mode sft --seeds 42"
+  config: "examples/sft/gemma4/gemma4-e4b-proseflow-v5-sft.yaml"
   gpus: 1
   hardware: "B200"
-  minutes: 12
+  minutes: 20
 
 result:
   metric: "ProseFlow Composite Score"
   unit: "points (0-100)"
   baseline: 62.06
   value: 70.14
-  repeats: 3
+  repeats: 1
   seed: 42
-  conditions: "ProseFlow-Bench v1 (127 held-out items) + 100 held-out RAID/Ghostbuster AI-slop articles, BF16, temperature=0.3, top_p=0.9, max_new_tokens=384, batch_size=16; baseline uses full Skill prompt on google/gemma-4-E4B-it (also compared against 504-line blader/humanizer v4.0 at 8,046 prompt tokens)"
+  conditions: "Saved seed-42 run on ProseFlow-Bench v1 (127 held-out items; dropping 1 near-duplicate iterater_doc_009 yields 70.18 vs 62.12) + 100 held-out RAID/Ghostbuster passages, BF16, temperature=0.3, top_p=0.9, max_new_tokens=384, batch_size=16; Bench-127 baseline uses ProseFlow Skill on google/gemma-4-E4B-it, public-corpus baseline uses blader/humanizer v4.0 (7,992 prompt toks vs 288)"
   points:
-    - {label: "ProseFlow Composite Score (0-100)", baseline: 62.06, value: 70.14}
+    - {label: "ProseFlow Composite Score (0-100, Bench-127, seed 42)", baseline: 62.06, value: 70.14}
     - {label: "IteraTeR_human_doc SARI (N=51)", baseline: 29.78, value: 43.64}
     - {label: "CoEdIT SARI (N=40)", baseline: 38.48, value: 44.87}
-    - {label: "RAID+Ghostbuster Humanizer-17 Core/100w (N=100, lower better)", baseline: 1.46, value: 1.15}
-    - {label: "RAID+Ghostbuster AI Vocab/100w (N=100, lower better)", baseline: 0.29, value: 0.05}
-    - {label: "RAID+Ghostbuster Number Recall % (N=100)", baseline: 82.2, value: 99.3}
+    - {label: "RAID+Ghostbuster Humanizer-17 Core/100w vs blader/humanizer (N=100, lower better)", baseline: 1.46, value: 1.15}
+    - {label: "RAID+Ghostbuster AI Vocab/100w vs blader/humanizer (N=100, lower better)", baseline: 0.29, value: 0.05}
+    - {label: "RAID+Ghostbuster Number Recall % on 30 numeric passages (N=30)", baseline: 40.6, value: 97.8}
     - {label: "Tone Built-in Em-dashes/100w (N=18, lower better)", baseline: 0.30, value: 0.0}
 
 optimization:
@@ -41,15 +41,16 @@ optimization:
 
 finetune:
   checkpoint: "saivineethks/gemma4-e4b-proseflow-sft-dpo"
-  recipe: "examples/sft/gemma4/gemma4-e4b-proseflow-lora.yaml"
-  command: "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python scripts/training/sft.py examples/sft/gemma4/gemma4-e4b-proseflow-lora.yaml && PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python scripts/training/preference/dpo.py examples/preference/gemma4/gemma4-e4b-proseflow-dpo-gentle.yaml"
+  recipe: "examples/sft/gemma4/gemma4-e4b-proseflow-v5-sft.yaml"
+  command: "modal volume put halo-runs proseflow_train_v5.jsonl /data/proseflow_train_v5.jsonl && modal volume put halo-runs proseflow_dpo_v4.jsonl /data/proseflow_dpo_v4.jsonl && modal run competition/proseflow/train_gemma_v5_pipeline.py"
   dataset: "saivineethks/proseflow-train-v2"
-  dataset_code: "competition/proseflow/build_proseflow_v2.py"
+  dataset_code: "competition/proseflow/build_proseflow_v5.py"
   generated_with:
+    - "openrouter: openai/gpt-5.4-mini"
     - "openrouter: google/gemini-4-hydrogen"
     - "openrouter: google/gemini-4-neon"
     - "openrouter: openai/gpt-6-luna"
-  eval_command: "python competition/proseflow/eval_proseflow.py --model saivineethks/gemma4-e4b-proseflow-sft-dpo --mode sft --seeds 42,43,44"
+  eval_command: "python competition/proseflow/eval_proseflow.py --model saivineethks/gemma4-e4b-proseflow-sft-dpo --mode sft --seeds 42"
   eval_data: "saivineethks/proseflow-bench-v1"
   post: ""
 
@@ -69,7 +70,7 @@ writeup: "https://huggingface.co/spaces/saivineethks/proseflow-halo-writeup"
 artifacts: []
 agents:
   - {name: "Antigravity", model: "Gemini 4 Neon"}
-notes: "Iterated v1 through v5 on Modal B200: rebalancing SFT v5 (78% genuine modern non-fiction rewrites + 200 light-touch IteraTeR/CoEdIT edits tagged light) + Contrastive Length-Matched DPO v4 raised IteraTeR SARI to 43.64 (+13.86), CoEdIT SARI to 44.87 (+6.39), cut AI vocab to 0.05/100w (6x cleaner than blader/humanizer v4.0), and lifted RAID+Ghostbuster number recall to 99.3% with 99.1% BGE meaning preservation at 28x fewer prompt tokens. Live custom-text demo runs on Modal L40S inside the HF Space writeup."
-limitations: "Evaluated on English prose paragraphs up to 2048 tokens; on a pure 3-way Claude Sonnet 5.5 blind reader test (no task prompt), Raw Input won 0/50 while blader/humanizer v4.0 still led on stylistically aggressive paraphrases (27-11 on RAID/Ghostbuster) at 28x higher prompt token cost and lower factual fidelity (82.2% vs 99.3% number recall)."
+notes: "Pinned HF v5 merged checkpoint revision: f054516a3eab8c67132c1f942887b8b2ef5e11a9. Trained via Halo SFT v5 (922 examples: proseflow_train_v5.jsonl, SHA-256 7b12f495...) -> BF16 merge -> Contrastive Length-Matched DPO v4 (975 pairs: proseflow_dpo_v4.jsonl, SHA-256 c2b6f820...) -> BF16 merge on Modal B200. Saved seed-42 Bench-127 score: 70.14 vs 62.06 (+8.08, 2500-draw stratified bootstrap 95% CI [+4.54, +11.68]; v3 scored 70.35, v4 scored 68.41). On 100 held-out RAID/Ghostbuster passages vs Gemma-4 + blader/humanizer v4.0 (27.8x more prompt tokens): Humanizer-17 1.15 vs 1.46, AI Vocab 0.05 vs 0.29, numeric-only number recall (N=30) 97.8% vs 40.6% (overall N=100: 99.3% vs 82.2%), BGE cosine sim 99.1% vs 97.7%."
+limitations: "Saved v5 eval uses single seed (42). One Bench-127 item (iterater_doc_009) has 93% 5-gram overlap with an iterater_light v5 train row; dropping it yields 70.18 vs 62.12 (result persists). On pure 3-way Claude Sonnet 5.5 blind readability tests (no task prompt), Raw Input won 0/50 while blader/humanizer led 27-11 (2 errors) on 40 RAID/Ghostbuster items and 7-5 on 12 antislop items. V5 also copied 7/18 preset-tone and 3/6 tone-extensibility drafts verbatim, so target-tone adherence remains an area for further improvement."
 extra:
   model: "google/gemma-4-E4B-it"

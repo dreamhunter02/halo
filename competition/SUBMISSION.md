@@ -1,45 +1,31 @@
-# Submission — ProseFlow Gemma-4 E4B (`ft-gemma`)
+# ProseFlow v5 (`ft-gemma`) — Halo Competition Submission
 
-## Track
+- **Model:** [`saivineethks/gemma4-e4b-proseflow-sft-dpo`](https://huggingface.co/saivineethks/gemma4-e4b-proseflow-sft-dpo) (pinned BF16 merged revision `f054516a3eab8c67132c1f942887b8b2ef5e11a9`)
+- **Interactive Writeup & Live Custom-Text Demo:** https://huggingface.co/spaces/saivineethks/proseflow-halo-writeup
+- **Datasets (Public on HF):**
+  - SFT v5 (`proseflow_train_v5.jsonl`, 922 rows, SHA-256 `7b12f4957fbe213674fcda747712d14266a6dfac10ec6875a3839927f883ca9f`) in [`saivineethks/proseflow-train-v2`](https://huggingface.co/datasets/saivineethks/proseflow-train-v2)
+  - DPO v4 (`proseflow_dpo_v4.jsonl`, 975 pairs, SHA-256 `c2b6f820db15b95216234588c66f96aee91770e90725a32822e36e4efe5e3a4c`) in [`saivineethks/proseflow-dpo-v1`](https://huggingface.co/datasets/saivineethks/proseflow-dpo-v1)
+  - Held-out Benchmark: [`saivineethks/proseflow-bench-v1`](https://huggingface.co/datasets/saivineethks/proseflow-bench-v1) (127 items) + 100 held-out `RAID` & `Ghostbuster` AI-slop passages.
 
-- Track: `ft-gemma`
-- Model: `google/gemma-4-E4B-it`
-- Best-use tracks: `modal`, `openrouter`
-- Team lead: `@dreamhunter02`
-- Branch of the public fork that holds the final code: `ft-gemma`
+## 1. Saved-Run Results (Seed 42)
+| Benchmark / Metric | Baseline | ProseFlow v5 | Notes |
+| :--- | :---: | :---: | :--- |
+| **Bench-127 Composite (0–100)** | 62.06 *(ProseFlow Skill)* | **70.14** *(+8.08)* | 95% stratified bootstrap CI `[+4.54, +11.68]`; dropping near-dup `iterater_doc_009` gives **70.18 vs. 62.12** |
+| **`IteraTeR_human_doc` SARI (`N=51`)** | 29.78 | **43.64** | +13.86 over Skill baseline |
+| **`CoEdIT` SARI (`N=40`)** | 38.48 | **44.87** | +6.39 over Skill baseline |
+| **RAID+Ghostbuster Humanizer-17 Core/100w (`N=100`)** | 1.46 *(`blader/humanizer` v4.0)* | **1.15** | Lower is better; 27.8× fewer prompt tokens (288 vs. 7,992) |
+| **RAID+Ghostbuster `§12` AI Vocab/100w (`N=100`)** | 0.29 *(`blader/humanizer` v4.0)* | **0.05** | 6× lower AI buzzword rate |
+| **RAID+Ghostbuster Number Recall (`N=30` numeric drafts)** | 40.6% *(`blader/humanizer` v4.0)* | **97.8%** | Overall `N=100` (incl. 70 non-numeric): **99.3% vs. 82.2%** |
+| **RAID+Ghostbuster Mean BGE Cosine Sim (`N=100`)** | 97.7% | **99.1%** | 512-token input cap (`BAAI/bge-small-en-v1.5`) |
+| **Claude Sonnet 5.5 3-Way Blind Reader (`N=40` RAID+GB)** | **27** *(`blader/humanizer`)* | 11 *(2 errors, 0 raw wins)* | Honest trade-off: `blader/humanizer` leads aggressive paraphrases while v5 leads factual/numeric fidelity, SARI, and 27.8× lower token cost |
 
-## What changed and why
+## 2. Exact Training & Reproduction Pipeline
+1. Stage `proseflow_train_v5.jsonl` and `proseflow_dpo_v4.jsonl` (downloaded from HF datasets above) onto Modal Volume `halo-runs` under `/data/`.
+2. Run Halo Stage 1 SFT v5 (`examples/sft/gemma4/gemma4-e4b-proseflow-v5-sft.yaml`) → BF16 Merge → Stage 2 Contrastive Length-Matched DPO v4 (`examples/preference/gemma4/gemma4-e4b-proseflow-v5-dpo.yaml`) → BF16 Merge via `competition/proseflow/train_gemma_v5_pipeline.py` on 1× Modal B200 (`public.ecr.aws/whitecircle/halo:blackwell-1.3.0`, `whitehalo==1.3.0`).
+3. Evaluate Bench-127 via `python competition/proseflow/eval_proseflow.py --model saivineethks/gemma4-e4b-proseflow-sft-dpo --mode sft --seeds 42`, and rescore `Humanizer-17` via `competition/proseflow/add_humanizer_metrics.py`.
 
-Prompting ("Skill Baselines") fights a model's post-training distribution: on `google/gemma-4-E4B-it`, an explicit anti-slop writing skill cuts overt clichés but craters number recall on heavy AI-slop drafts (`88.9% → 65.3%`), spikes comma density across all tracks, and lowers `CoEdIT` SARI (`41.91 → 38.48`). We post-trained `google/gemma-4-E4B-it` with Halo in two stages on a single Modal B200 GPU: Stage 1 BF16 LoRA SFT (`examples/sft/gemma4/gemma4-e4b-proseflow-lora.yaml`) on `saivineethks/proseflow-train-v2` (950 zero-overlap multi-tone, anti-slop, and `<style_reference>` examples distilled via OpenRouter Gemini 4 Hydrogen/Neon + corrupt-and-reconstruct), followed by Stage 2 Gentle DPO LoRA (`examples/preference/gemma4/gemma4-e4b-proseflow-dpo-gentle.yaml`) on `saivineethks/proseflow-dpo-v1` (860 `chosen=clean rewrite` vs `rejected=verbatim sloppy draft` pairs). This eliminates the verbatim-copy prior while teaching smooth flow, strict factual/numerical preservation, and extensible tone customization (`scientific`, `business_casual`, `editorial`, `technical_docs`, `executive_brief`, `conversational`, plus unseen `<tone_guide>` and `<style_reference>` voice matching).
-
-## Result
-
-Headline metric: **ProseFlow Composite Score (0–100)** on `saivineethks/proseflow-bench-v1` (127 held-out items, BF16, `temperature=0.3`, `top_p=0.9`, `max_new_tokens=384`, `seed=42`, 1× B200 / GB10): **62.06 (Skill Baseline) → 68.17 (Halo SFT + Gentle DPO, +6.11)**. Cross-family blind pairwise judge (`openai/gpt-5.4-mini`): **82.3% win-rate (79 wins vs. 17 losses, 1 tie)** over Skill Baseline.
-
-- `ProseFlow Composite Score (0-100)`: `62.06` → **`68.17`** (`+6.11`)
-- `IteraTeR_human_doc SARI (N=51)`: `29.78` → **`41.39`** (`+11.61`)
-- `CoEdIT SARI (N=40)`: `38.48` → **`39.71`** (`+1.23`)
-- `Anti-Slop Number Recall (N=12)`: `65.3%` → **`93.1%`** (`+27.8 pts`)
-- `Tone Built-in Number Recall (N=18)`: `88.9%` → **`100.0%`** (`+11.1 pts`)
-- `Tone Extensibility Em-dashes/100w (N=6)`: `0.46` → **`0.00`**
-
-## How to reproduce
-
-```bash
-python competition/proseflow/eval_proseflow.py --model saivineethks/gemma4-e4b-proseflow-sft-dpo --mode sft --seeds 42,43,44
-```
-
-Requires 1× B200 (or any 24 GB+ BF16 GPU); runs all 3 seeds in ~12 minutes.
-
-## What it builds on
-
-- `wanyu/IteraTeR_human_doc` (held-out `test` split for eval; `train` split for light-touch editing examples)
-- `grammarly/coedit` (held-out `validation` split for eval; disjoint `train` slice for SFT)
-
-## Limits
-
-Evaluated on English paragraphs up to 2,048 tokens. Higher-LR DPO (`lr=5e-5`, 2 epochs) reaches `0.000` slop/100w on `antislop_prosody` but over-shortens light `IteraTeR` edits (`length_ratio=0.70`), so we selected the gentle DPO checkpoint (`beta=0.2`, `lr=1e-5`, 1 epoch) for the strongest overall balance of SARI, fidelity, and flow.
-
-## Acknowledgment
-
-- Rules read and accepted by: @dreamhunter02, 2026-12-06
+## 3. Honest Limitations & Audit Disclosures
+- **Single-seed v5 run:** Saved v5 numbers reflect `seed=42` (`v3` scored `70.35`, `v4` scored `68.41`).
+- **Near-duplicate check:** 1 of 51 `IteraTeR` test items (`iterater_doc_009`, arXiv `2005.03954`) had 93% word 5-gram overlap with an `iterater_light` v5 training example; removing it yields **70.18 vs. 62.12**.
+- **Tone copy-rate:** v5 copied `7/18` preset-tone and `3/6` tone-extensibility drafts verbatim; stronger tone-adherence evaluation and reduced copy-bias on short tone prompts remain future work.
+- **Cross-track judge denominators:** Historical `ft-inkling` (`94–4`, 98 valid / 127 attempted, 29 API errors) and `ft-meta` (`72–18`, 90 valid / 127 attempted, 37 API errors) exclude OpenRouter rate-limit errors.

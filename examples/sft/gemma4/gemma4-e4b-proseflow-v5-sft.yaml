@@ -1,0 +1,53 @@
+# Gemma-4 E4B-IT — Stage 1 BF16 LoRA SFT on ProseFlow-Train v5
+# Rebalanced: ~78% genuine structural rewrites (vocab_f1<=0.76, 0 dashes, 0 AI vocab) across 4a/4b/4c;
+# light-touch IteraTeR/CoEdIT strictly capped at 240 examples tagged <intervention>light</intervention>.
+model_name_or_path: google/gemma-4-E4B-it
+
+dataset:
+- /mnt/halo/data/proseflow_train_v5.jsonl
+conversation_field: messages
+assistant_message_template: "<|turn>model\n"
+pad_token: <pad>
+test_size: 0.05
+
+attn_implementation: eager
+packing: true
+max_length: 2048
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.05
+lora_target_modules:
+- q_proj
+- k_proj
+- v_proj
+- o_proj
+- gate_proj
+- up_proj
+- down_proj
+
+per_device_train_batch_size: 4
+per_device_eval_batch_size: 4
+gradient_accumulation_steps: 4
+num_train_epochs: 3.0
+learning_rate: 1.5e-04
+lr_scheduler_type: cosine
+warmup_steps: 5
+seed: 42
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+output_dir: /mnt/halo/checkpoints/gemma4-e4b-proseflow-v5-sft
+eval_strategy: steps
+eval_steps: 15
+save_strategy: epoch
+save_total_limit: 1
+save_only_model: true
+
+logging_steps: 1
+logging_first_step: true
+report_to: none
+remove_unused_columns: false
+dataloader_num_workers: 2
